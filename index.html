@@ -744,11 +744,11 @@ function admMail() {
   <label class="f" for="m_def" style="margin-top:10px">Email nhận mặc định (nhiều email: cách nhau bằng dấu phẩy, tối đa 10)</label><input type="text" id="m_def" value="${esc(c.defaultEmail || '')}" placeholder="co.lan@gmail.com, thay.nam@gmail.com">
   <label class="f" for="m_all" style="margin-top:10px">Luôn gửi thêm cho (mọi bài đều gửi tới địa chỉ này)</label><input type="text" id="m_all" value="${esc(c.alwaysEmail || '')}" placeholder="engliteratecn@gmail.com">
   <label class="f" for="m_centre" style="margin-top:10px">Email trung tâm nhận báo cáo tự động (dashboard sau 12 giờ, kết quả theo lớp sau 1 ngày)</label><input type="text" id="m_centre" value="${esc(c.centreEmail || '')}" placeholder="engliteratecn@gmail.com">
-  <label class="f" for="m_size" style="margin-top:10px">Sĩ số từng lớp (mỗi dòng: lớp = số học sinh). Dùng để hiện “đã làm 28/40” và “đạt 20/40” trong dashboard và email</label><textarea id="m_size" placeholder="12A1 = 40&#10;12A2 = 38">${esc(Object.entries(c.classSizes || {}).map(([k, v]) => k + ' = ' + v).join('\n'))}</textarea>
+  <label class="f" for="m_size" style="margin-top:10px">Sĩ số từng lớp (mỗi dòng: lớp = số học sinh). Dùng để hiện “đã làm 28/40” và “đạt 20/40” trong dashboard và email</label><textarea id="m_size" placeholder="12A = 60&#10;12B = 58">${esc(Object.entries(c.classSizes || {}).map(([k, v]) => k + ' = ' + v).join('\n'))}</textarea>
   <label class="f" for="m_site" style="margin-top:10px">Link website này (để email gửi học sinh có nút mở bài bổ trợ)</label><input type="text" id="m_site" value="${esc(c.siteUrl || normSite(location.href))}" placeholder="https://ten-tai-khoan.github.io/bai-bo-tro/">
   <label class="row" style="margin-top:10px"><input type="checkbox" id="m_stu" ${c.sendStudentMail !== false ? 'checked' : ''}> Gửi kết quả, phần cần bổ trợ và link bài bổ trợ về email học sinh (không kèm đáp án từng câu)</label>
   <label class="f" for="m_grade" style="margin-top:10px">Email theo khối của bài tập (mỗi dòng: khối = email)</label><textarea id="m_grade" placeholder="9 = uyenhi613@gmail.com&#10;10 = baouyen051199@gmail.com&#10;12 = vyk1806@gmail.com">${esc(Object.entries(c.byGrade || {}).map(([k, v]) => k + ' = ' + v).join('\n'))}</textarea>
-  <label class="f" for="m_cls" style="margin-top:10px">Email riêng theo lớp học sinh nhập (mỗi dòng: lớp = email, không bắt buộc)</label><textarea id="m_cls" placeholder="12A1 = co.lan@gmail.com, thay.nam@gmail.com">${esc(Object.entries(c.byClass || {}).map(([k, v]) => k + ' = ' + v).join('\n'))}</textarea>
+  <label class="f" for="m_cls" style="margin-top:10px">Email riêng theo lớp học sinh nhập (mỗi dòng: lớp = email, không bắt buộc)</label><textarea id="m_cls" placeholder="12A = co.lan@gmail.com, thay.nam@gmail.com">${esc(Object.entries(c.byClass || {}).map(([k, v]) => k + ' = ' + v).join('\n'))}</textarea>
   <p class="mut">Người nhận chính chọn theo thứ tự: email riêng của bài tập → theo lớp → theo khối → mặc định. Sau đó luôn gửi thêm cho các địa chỉ ở ô “Luôn gửi thêm”.</p>
   <div class="row end"><button class="btn line" data-adm="testmail">Gửi email thử</button><button class="btn" data-adm="savemail">Lưu cấu hình</button></div></div>`;
 }
@@ -1046,8 +1046,11 @@ function parseDocxXml(xml) {
     } else {
       // câu điền / viết lại: lấy dòng đầu, cộng thêm các dòng “→ …” liền sau (hoặc toàn bộ nếu số câu đứng riêng một dòng)
       let take = 1;
-      if (!r.rest) take = span.length; else while (take < span.length && arrowRe.test(span[take].plain)) take++;
-      const part0 = span[0], arrows = span.slice(1, take).filter(s => arrowRe.test(s.plain)), others = span.slice(1, take).filter(s => !arrowRe.test(s.plain));
+      // dòng đáp án: bắt đầu bằng →/⇒, hoặc (dòng riêng, không mũi tên) phần lớn chữ được highlight
+      const hlRatio = s => { let a = 0, b = 0; s.ch.forEach((c, z) => { if (!/\s/.test(c)) { b++; if (s.hl[z]) a++; } }); return b ? a / b : 0; };
+      const isAns = s => arrowRe.test(s.plain) || hlRatio(s) >= 0.5;
+      if (!r.rest) take = span.length; else while (take < span.length && isAns(span[take])) take++;
+      const part0 = span[0], arrows = span.slice(1, take).filter(isAns), others = span.slice(1, take).filter(s => !isAns(s));
       // dòng đầu: thay phần highlight bằng chỗ trống
       const blankOut = (s, from) => {
         const c = [], f = [], hs = []; let cur = '';
@@ -1064,12 +1067,14 @@ function parseDocxXml(xml) {
       const acc = [];
       if (arrows.length) {
         arrows.forEach(s => {
-          const ar = s.plain.match(arrowRe)[0].length, b = blankOut(s, ar);
+          const am = s.plain.match(arrowRe), ar = am ? am[0].length : 0, b = blankOut(s, ar);
           stem += '\n→ ' + (b.text || '_____');
           const full = s.plain.slice(ar).replace(/\s+/g, ' ').trim();
           if (full) acc.push(full);
           b.hs.forEach(h => { if (h && !acc.includes(h)) acc.push(h); });
         });
+        // nhiều câu trả lời cách nhau bằng "/" (mỗi câu từ 4 từ trở lên) → tách thành từng đáp án
+        acc.slice().forEach(a => { const ps = a.split('/').map(x => x.trim()); if (ps.length > 1 && ps.every(x => x.split(/\s+/).length >= 4)) ps.forEach(x => { if (!acc.includes(x)) acc.push(x); }); });
         it.type = 'transform';
       } else {
         const hs = first.hs.join(' ').trim();
