@@ -875,7 +875,7 @@ async function admClick(b) {
       try { const r = await api({ action: 'retryOne', token: ADM.token, id: b.dataset.id }); const okk = r.ok && r.email.status === 'sent'; admToast(okk ? 'Đã gửi lại email cho giáo viên' + (r.student && r.student.status === 'sent' ? ' và học sinh.' : '.') : 'Chưa gửi được: ' + ((r.email && r.email.error) || r.error || ''), !okk); } catch (e) { admToast('Không kết nối được máy chủ.', true); }
       ADM.subs = null; return admRender();
     }
-    case 'dashgo': ADM.dash.f = { exerciseId: $('#dfEx').value, cls: $('#dfCls').value, from: $('#dfFrom').value, to: $('#dfTo').value }; ADM.dash.data = null; return admRender();
+    case 'dashgo': ADM.dash.f = { exerciseId: $('#dfEx').value, cls: $('#dfCls').value, from: '', to: '' }; ADM.dash.data = null; return admRender();
     case 'dashex': ADM.dash.f.exerciseId = b.dataset.id; ADM.dash.data = null; return admRender();
     case 'dashclear': ADM.dash.f = { exerciseId: '', cls: '', from: '', to: '' }; ADM.dash.data = null; return admRender();
     case 'resetpin': {
@@ -1271,7 +1271,7 @@ function admDash() {
   const D = ADM.dash.data, f = ADM.dash.f, exs = ADM.content.exercises;
   const filters = `<div class="filters2"><div><label for="dfEx">Bài tập</label><select id="dfEx"><option value="">Tất cả bài</option>${exs.map(e => `<option value="${esc(e.id)}" ${e.id === f.exerciseId ? 'selected' : ''}>${esc(e.title)}</option>`).join('')}</select></div>
    <div><label for="dfCls">Lớp</label><select id="dfCls"><option value="">Tất cả lớp</option>${CLASSES.map(c => `<option ${c === f.cls ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
-   <div><label for="dfFrom">Từ ngày</label><input type="date" id="dfFrom" value="${esc(f.from)}"></div><div><label for="dfTo">Đến ngày</label><input type="date" id="dfTo" value="${esc(f.to)}"></div>
+
    <button class="btn" data-adm="dashgo">Xem</button><button class="btn ghost" data-adm="dashclear">Xóa lọc</button></div>`;
   if (!D) return filters + '<div class="empty">Đang tính toán…</div>';
   if (D.error) return filters + `<div class="notice bad">Không tải được dashboard: ${esc(D.error)}</div>`;
