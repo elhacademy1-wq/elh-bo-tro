@@ -759,7 +759,7 @@ function admMail() {
   <div class="row end"><button class="btn line" data-adm="testmail">Gửi email thử</button><button class="btn" data-adm="savemail">Lưu cấu hình</button></div></div>`;
 }
 async function admLoadSubs() {
-  try { const r = await api({ action: 'listSubmissions', token: ADM.token }); if (!r.ok) throw new Error(r.error); ADM.subs = r.rows; }
+  try { const r = await api(Object.assign({ action: 'listSubmissions', token: ADM.token }, ADM.subF || {})); if (!r.ok) throw new Error(r.error); ADM.subs = r.rows; }
   catch (e) { ADM.subs = []; admToast('Không tải được danh sách bài nộp: ' + e.message, true); }
   if (ADM.tab === 'subs') admRender();
 }
@@ -767,8 +767,11 @@ function admSubs() {
   if (!ADM.subs) return '<div class="empty">Đang tải bài nộp…</div>';
   const q = (ADM.q || '').toLowerCase();
   const rows = ADM.subs.filter(r => !q || [r.name, r.class, r.title, r.id].join(' ').toLowerCase().includes(q));
-  return `<div class="row" style="margin-top:14px"><input type="text" id="subQ" placeholder="Tìm theo tên, lớp, bài tập, mã" value="${esc(ADM.q || '')}" style="max-width:320px"><button class="btn ghost sm" data-adm="reloadsubs">Tải lại</button><button class="btn ghost sm" data-adm="csv">Xuất CSV</button></div>
-  <div class="mut" style="margin:6px 0">Web không gửi email theo từng bài nộp. Giáo viên nhận <b>một email báo cáo cho mỗi lớp</b> ngay sau deadline.</div>
+  const F = ADM.subF || {}, exs = (ADM.content.exercises || []).slice().sort((a, b) => (Number(b.grade) - Number(a.grade)) || String(a.title).localeCompare(String(b.title), 'vi'));
+  return `<div class="row" style="margin-top:14px"><select id="subCls" style="max-width:150px"><option value="">Tất cả lớp</option>${CLASSES.map(c => `<option ${F.cls === c ? 'selected' : ''}>${c}</option>`).join('')}</select>
+   <select id="subEx" style="max-width:300px"><option value="">Tất cả bài</option>${exs.map(e => `<option value="${esc(e.id)}" ${F.exerciseId === e.id ? 'selected' : ''}>${esc((e.grade ? 'Lớp ' + e.grade + ' · ' : '') + e.title)}</option>`).join('')}</select>
+   <input type="text" id="subQ" placeholder="Tìm theo tên, mã bài" value="${esc(ADM.q || '')}" style="max-width:260px"><button class="btn ghost sm" data-adm="reloadsubs">Tải lại</button><button class="btn ghost sm" data-adm="csv">Xuất CSV</button></div>
+  <div class="mut" style="margin:6px 0">${rows.length} bài nộp${F.cls || F.exerciseId ? ' theo bộ lọc' : ' gần nhất'}. Web không gửi email theo từng bài nộp. Giáo viên nhận <b>một email báo cáo cho mỗi lớp</b> ngay sau deadline.</div>
   <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Học sinh</th><th>Lớp</th><th>Bài tập</th><th>Điểm</th><th>Cần cải thiện</th><th>Báo cáo lớp</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.time).toLocaleString('vi-VN'))}${r.late ? '<br><span class="latetag">nộp trễ</span>' : ''}</td><td>${esc(r.name)}</td><td>${esc(r.class)}</td><td>${esc(r.title)}</td><td>${r.scorePct}%<br><span class="mut">${r.correct}/${r.total}${r.review ? ' · ' + r.review + ' chờ chấm' : ''}</span></td>
    <td>${esc(r.weakTopics || '—')}</td><td>${r.emailStatus === 'sent' ? '<span class="badge sent">đã báo cáo</span>' : '<span class="mut">chờ deadline</span>'}</td>
    <td style="white-space:nowrap"><button class="btn ghost sm" data-adm="view" data-id="${esc(r.id)}">Xem</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">Chưa có bài nộp.</td></tr>'}</tbody></table></div>`;
@@ -915,7 +918,9 @@ document.addEventListener('input', e => {
   }
 });
 document.addEventListener('change', e => {
-  const t = e.target; if (!ADM.edit) return;
+  const t = e.target;
+  if (t.id === 'subCls' || t.id === 'subEx') { ADM.subF = { cls: $('#subCls').value, exerciseId: $('#subEx').value }; ADM.subs = null; admRender(); return; }
+  if (!ADM.edit) return;
   if (t.dataset.e && t.dataset.re) { ADM.edit[t.dataset.e] = t.value; if (t.dataset.e === 'level') ADM.edit.grade = GRADES[t.value][GRADES[t.value].length - 1]; ADM.dirty = true; admRender(); }
   else if (t.dataset.qI !== undefined && t.dataset.re) { const old = ADM.edit.questions[Number(t.dataset.qI)], n = blankQ(t.value); n.id = old.id; n.prompt = old.prompt; n.context = old.context; n.explanation = old.explanation; n.points = old.points; ADM.edit.questions[Number(t.dataset.qI)] = n; admRender(); }
   else if (t.type === 'checkbox' && t.dataset.k === 'manual') ADM.edit.questions[Number(t.dataset.qI)].manual = t.checked;
