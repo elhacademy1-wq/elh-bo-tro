@@ -490,7 +490,7 @@ function renderQuestions() {
   <div class="examMain">
   <div class="panel" style="margin-top:10px"><div><b>${esc(S.info.name)}</b> · Lớp ${esc(S.info.cls)}<div class="mut">${esc(ex.title)}</div></div>
   <div class="notice bad" id="timeUp" hidden role="alert">Hết giờ. Bài đang được nộp tự động.</div></div>
-  ${ex.questions.map((q, i) => `<section class="q" id="qq_${esc(q.id)}"><div class="who">👤 ${esc(S.info.name)} · Lớp ${esc(S.info.cls)}</div><div class="num"><button type="button" class="flagbtn" data-flag="${esc(q.id)}" aria-pressed="false">⚑ Chưa chắc, xem lại</button>Câu ${i + 1} · ${QTYPE[q.type] || ''}</div>${q.context && q.context !== (ex.questions[i - 1] || {}).context ? `<div class="ctx">${fmt(q.context)}</div>` : ''}<div class="prompt">${fmt(q.prompt)}</div>${qInput(q, i)}</section>`).join('')}
+  ${ex.questions.map((q, i) => `<section class="q" id="qq_${esc(q.id)}"><div class="who">👤 ${esc(S.info.name)} · Lớp ${esc(S.info.cls)}</div><div class="num"><button type="button" class="flagbtn" data-flag="${esc(q.id)}" aria-pressed="false">⚑ Chưa chắc, xem lại</button>Câu ${i + 1} · ${QTYPE[q.type] || ''}</div>${q.context ? (q.context !== (ex.questions[i - 1] || {}).context || q.context.length <= 600 ? `<div class="ctx">${fmt(q.context)}</div>` : `<details class="ctx"><summary>Xem lại đoạn văn / khung từ</summary>${fmt(q.context)}</details>`) : ''}<div class="prompt">${fmt(q.prompt)}</div>${qInput(q, i)}</section>`).join('')}
   <div id="subErr"></div>
   <div class="stickybar"><span class="mut" id="progress"></span><button class="btn" id="btnSubmit">Nộp bài</button></div>
   </div></div>`;
