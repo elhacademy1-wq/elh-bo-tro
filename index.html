@@ -1096,7 +1096,7 @@ function parseDocxXml(xml) {
         it.type = 'transform';
       } else {
         const hs = first.hs.join(' ').trim();
-        if (hs) { acc.push(hs); if (/^[^\s\/]+(\/[^\s\/]+)+$/.test(hs)) hs.split('/').forEach(x => acc.push(x)); }
+        if (hs) { acc.push(hs); const ps = hs.split('/').map(x => x.trim()); if (ps.length > 1 && ps.every(Boolean)) ps.forEach(x => { if (!acc.includes(x)) acc.push(x); }); }
         it.type = /\(\s*[A-Z][A-Z' \-]*\)\s*[.?!]?\s*$/.test(stem) ? 'wordform' : 'fill';
       }
       it.stem = stem; it.options = null; it.accepted = acc;
