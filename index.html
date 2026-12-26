@@ -581,6 +581,7 @@ function renderResult(res) {
   app.innerHTML = demoBanner() + `
   ${res.past ? crumbs({ t: 'Trang chủ', href: '#/' }, { t: 'Hồ sơ của em', href: '#/me' }, { t: ex.title }) : ''}
   <div class="hero" style="margin-top:10px"><div class="eyebrow">${res.past ? 'Bài em đã làm' : 'Đã nộp bài'}</div><h1>${esc(S.info.name)} · Lớp ${esc(S.info.cls)}</h1><p>${esc(ex.title)}</p></div>
+  ${res.test ? '<div class="notice info" role="status"><b>Mã chạy thử.</b> Bài này chỉ lưu trong Hồ sơ của em, không tính vào báo cáo lớp, dashboard hay bảng vinh danh.</div>' : ''}
   ${res.late ? `<div class="notice warn" role="status"><b>Bài nộp trễ.</b> Em nộp sau hạn nộp${res.deadline ? ' (' + esc(new Date(res.deadline).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })) + ')' : ''} nên bài được ghi là <b>nộp trễ</b>. Điểm vẫn được tính.</div>` : ''}
   ${res.past ? `<div class="notice info" role="status">Em nộp bài này lúc <b>${esc(res.time)}</b>${res.sec ? ` · làm trong ${Math.max(1, Math.round(res.sec / 60))} phút` : ''}.<br><span class="mut">Mã bài làm: ${esc(res.submissionId)}</span></div>`
     : `<div class="notice ${emailCls}" role="status"><b>Bài đã được ghi nhận.</b> ${esc(res.email.message)}${res.submissionId ? `<br><span class="mut">Mã bài làm: ${esc(res.submissionId)}</span>` : ''}</div>
