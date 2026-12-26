@@ -764,12 +764,11 @@ function admSubs() {
   if (!ADM.subs) return '<div class="empty">Đang tải bài nộp…</div>';
   const q = (ADM.q || '').toLowerCase();
   const rows = ADM.subs.filter(r => !q || [r.name, r.class, r.title, r.id].join(' ').toLowerCase().includes(q));
-  const bad = ADM.subs.filter(r => r.emailStatus !== 'sent' || ['pending', 'failed', 'queued'].includes(r.studentMailStatus)).length;
   return `<div class="row" style="margin-top:14px"><input type="text" id="subQ" placeholder="Tìm theo tên, lớp, bài tập, mã" value="${esc(ADM.q || '')}" style="max-width:320px"><button class="btn ghost sm" data-adm="reloadsubs">Tải lại</button><button class="btn ghost sm" data-adm="csv">Xuất CSV</button></div>
-  ${bad ? `<div class="notice warn">${bad} bài chưa gửi email được. Hệ thống tự thử lại mỗi 15 phút, hoặc bấm “Gửi lại” ở dòng tương ứng.</div>` : ''}
-  <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Học sinh</th><th>Lớp</th><th>Bài tập</th><th>Điểm</th><th>Cần cải thiện</th><th>Email GV / HS</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.time).toLocaleString('vi-VN'))}${r.late ? '<br><span class="latetag">nộp trễ</span>' : ''}</td><td>${esc(r.name)}</td><td>${esc(r.class)}</td><td>${esc(r.title)}</td><td>${r.scorePct}%<br><span class="mut">${r.correct}/${r.total}${r.review ? ' · ' + r.review + ' chờ chấm' : ''}</span></td>
-   <td>${esc(r.weakTopics || '—')}</td><td><span class="badge ${esc(r.emailStatus)}">${esc(r.emailStatus)}</span> <span class="badge ${esc(r.studentMailStatus || 'none')}">${esc(r.studentMailStatus || 'none')}</span>${r.emailError ? `<br><span class="mut">${esc(r.emailError)}</span>` : ''}</td>
-   <td style="white-space:nowrap"><button class="btn ghost sm" data-adm="view" data-id="${esc(r.id)}">Xem</button>${r.emailStatus !== 'sent' || ['pending', 'failed', 'queued'].includes(r.studentMailStatus) ? ` <button class="btn sm" data-adm="retry" data-id="${esc(r.id)}">Gửi lại</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">Chưa có bài nộp.</td></tr>'}</tbody></table></div>`;
+  <div class="mut" style="margin:6px 0">Web không gửi email theo từng bài nộp. Giáo viên nhận <b>một email báo cáo cho mỗi lớp</b> ngay sau deadline.</div>
+  <div class="tablewrap"><table><thead><tr><th>Thời gian</th><th>Học sinh</th><th>Lớp</th><th>Bài tập</th><th>Điểm</th><th>Cần cải thiện</th><th>Báo cáo lớp</th><th></th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(new Date(r.time).toLocaleString('vi-VN'))}${r.late ? '<br><span class="latetag">nộp trễ</span>' : ''}</td><td>${esc(r.name)}</td><td>${esc(r.class)}</td><td>${esc(r.title)}</td><td>${r.scorePct}%<br><span class="mut">${r.correct}/${r.total}${r.review ? ' · ' + r.review + ' chờ chấm' : ''}</span></td>
+   <td>${esc(r.weakTopics || '—')}</td><td>${r.emailStatus === 'sent' ? '<span class="badge sent">đã báo cáo</span>' : '<span class="mut">chờ deadline</span>'}</td>
+   <td style="white-space:nowrap"><button class="btn ghost sm" data-adm="view" data-id="${esc(r.id)}">Xem</button></td></tr>`).join('') || '<tr><td colspan="8" class="empty">Chưa có bài nộp.</td></tr>'}</tbody></table></div>`;
 }
 async function admView(id) {
   const r = ADM.subs.find(x => x.id === id); if (!r) return;
