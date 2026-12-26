@@ -212,6 +212,7 @@ th{background:var(--soft);font-size:12px;text-transform:uppercase;letter-spacing
 const API_URL = "https://script.google.com/macros/s/AKfycbypGHDGC-Mmcw7lA5BX1tLtM3T_kDonbv55FvNSKyV07SQFLDzLMzTDfp6WzwZV_C2w/exec";
 
 const DEMO = !API_URL;
+const ERR_LIST = ['Word form (từ loại)', 'Chia động từ / thì', 'Bị động', 'To V / V-ing / V nguyên mẫu', 'Mệnh đề quan hệ', 'Câu điều kiện / ước', 'Câu tường thuật', 'So sánh', 'Giới từ', 'Phrasal verb', 'Collocation / cụm cố định', 'Mạo từ / lượng từ / đại từ', 'Liên từ / liên kết câu', 'Phát âm / trọng âm', 'Từ vựng (nghĩa, đồng/trái nghĩa)', 'Đọc hiểu', 'Viết lại câu / sắp xếp câu'];
 const CLASSES = ['9A', '9B', '10A', '10B', '11A', '11B', '12A', '12B', '12C'];
 const clsFor = g => { const l = CLASSES.filter(c => new RegExp('^' + g + '[A-Z]$').test(c)); return l.length ? l : CLASSES; };
 const GRADES = { THCS: [6, 7, 8, 9], THPT: [10, 11, 12] };
@@ -694,7 +695,7 @@ function admEditor() {
    <div><label class="f" for="e_title">Tên bài tập</label><input type="text" id="e_title" data-e="title" value="${esc(e.title)}"></div>
    <div><label class="f" for="e_level">Cấp học</label><select id="e_level" data-e="level" data-re="1"><option ${e.level === 'THCS' ? 'selected' : ''}>THCS</option><option ${e.level === 'THPT' ? 'selected' : ''}>THPT</option></select></div>
    <div><label class="f" for="e_grade">Lớp</label><select id="e_grade" data-e="grade">${GRADES[e.level].map(g => `<option ${Number(e.grade) === g ? 'selected' : ''}>${g}</option>`).join('')}</select></div>
-   <div><label class="f" for="e_book">Bộ sách / chương trình</label><input type="text" id="e_book" list="dl_book" data-e="book" value="${esc(e.book || '')}">${dl('dl_book', bookList)}</div>
+   <div><label class="f" for="e_book">Bộ sách / chương trình</label><input type="text" id="e_book" list="dl_book" data-e="book" value="${esc(e.book || '')}">${dl('dl_book', bookList)}</div>${dl('errTypes', ERR_LIST)}
    <div><label class="f" for="e_unit">Unit / chủ điểm</label><input type="text" id="e_unit" data-e="unit" value="${esc(e.unit || '')}" placeholder="Unit 2 – City Life"></div>
    <div><label class="f" for="e_skill">Mảng kiến thức</label><select id="e_skill" data-e="skill" data-re="1"><option value="vocabulary" ${e.skill === 'vocabulary' ? 'selected' : ''}>Vocabulary</option><option value="grammar" ${e.skill === 'grammar' ? 'selected' : ''}>Grammar</option></select></div>
    <div><label class="f" for="e_topic">Chuyên đề</label><input type="text" id="e_topic" list="dl_topic" data-e="topic" value="${esc(e.topic || '')}">${dl('dl_topic', (tx.topics || {})[e.skill])}</div>
@@ -732,6 +733,7 @@ function admQ(q, i) {
      <label class="row" style="margin-top:6px"><input type="checkbox" data-q-i="${i}" data-k="manual" ${manual ? 'checked' : ''}> Nếu không khớp đáp án nào thì chờ giáo viên chấm (không kết luận sai)</label>` : ''}
    ${choice ? `<label class="f" style="margin-top:8px">Giải thích từng đáp án, đúng và sai (mỗi dòng: A: lý do…)</label><textarea data-q-i="${i}" data-k="optexp" placeholder="A: SAI – …&#10;B: ĐÚNG – …">${esc((q.optionExplanations || []).map((x, k) => x ? LET[k] + ': ' + x : '').filter(Boolean).join('\n'))}</textarea>` : ''}
    <div class="two" style="margin-top:8px"><div><label class="f">Phần (A, B, C…)</label><input type="text" maxlength="10" data-q-i="${i}" data-k="part" value="${esc(q.part || '')}"></div><div><label class="f">Chủ đề / điểm ngữ pháp</label><input type="text" data-q-i="${i}" data-k="topic" value="${esc(q.topic || '')}"></div></div>
+   <div style="margin-top:8px"><label class="f">Loại lỗi (để thống kê “Lỗi học sinh hay mắc”, vd: Word form, Chia động từ / thì, Bị động)</label><input type="text" data-q-i="${i}" data-k="errType" value="${esc(q.errType || '')}" list="errTypes"></div>
    <div class="two" style="margin-top:8px"><div><label class="f">Giải thích chung (tùy chọn)</label><textarea data-q-i="${i}" data-k="explanation">${esc(q.explanation || '')}</textarea></div><div><label class="f">Điểm</label><input type="number" min="0" step="0.5" data-q-i="${i}" data-k="points" value="${q.points || 1}"></div></div></div>`;
 }
 function admTax() {
@@ -925,7 +927,7 @@ function parseDocxXml(xml) {
   const q1 = /^\s*(?:(?:Câu|Question|Q)\s*)?(\d+)\s*[.):]\s*/i;
   const expL = /^\s*(?:Giải thích|Giai thich|Explanation|GT)\s+([A-F])\s*[:：.)\-–]\s*([\s\S]*)$/i;
   const expG = /^\s*(?:Giải thích chung|Giải thích|Lời giải|Explanation)\s*[:：]\s*([\s\S]*)$/i;
-  const topicRe = /^(?:Chủ đề|Chu de|Topic|Điểm ngữ pháp)\s*[:：]\s*(.+)$/i;
+  const topicRe = /^(?:Chủ đề|Chu de|Topic|Điểm ngữ pháp)\s*[:：]\s*(.+)$/i, errRe = /^(?:Loại lỗi|Loai loi|Dạng lỗi|Error type)\s*[:：]\s*(.+)$/i;
   const partRe = /^(?:Phần|Part)\s*[:：]\s*([A-Za-z])\s*$/i;
   const partHdr = /^(?:PART|Phần|Section)\s+([A-Z])\b\s*[:.\-–—]?\s*(.*)$/i;
   const headRe = /^(?:[IVX]+\.\s|[A-C]\.\s+PHẦN\b|PHẦN\b|PART\b)/i;
@@ -990,6 +992,7 @@ function parseDocxXml(xml) {
     else if ((m = r.plain.match(q1))) { r.kind = 'q'; r.num = Number(m[1]); r.start = m[0].length; r.rest = r.plain.slice(m[0].length).trim(); }
     else if ((m = r.plain.match(expL))) { r.kind = 'expL'; r.letter = m[1].toUpperCase().charCodeAt(0) - 65; r.val = r.seg(r.plain.length - m[2].length, ch.length); }
     else if ((m = r.plain.match(expG))) { r.kind = 'expG'; r.val = r.seg(r.plain.length - m[1].length, ch.length); }
+    else if ((m = t.match(errRe))) { r.kind = 'err'; r.val = m[1].trim(); }
     else if ((m = t.match(topicRe))) { r.kind = 'topic'; r.val = m[1].trim(); }
     else if ((m = t.match(partRe))) { r.kind = 'part'; r.val = m[1].toUpperCase(); }
     else if ((m = t.match(partHdr))) { r.kind = 'partHdr'; r.val = m; }
@@ -1017,6 +1020,7 @@ function parseDocxXml(xml) {
       else if (r.kind === 'expG') { const x = pick(y => y._g); if (x) { x.general = r.val; x._g = true; } }
       else if (r.kind === 'topic') { const x = pick(y => y._t); if (x) { x.topic = r.val; x._t = true; } }
       else if (r.kind === 'part') { const x = pick(y => y._p); if (x) { x.part = r.val; x._p = true; } }
+      else if (r.kind === 'err') { const x = pick(y => y._e); if (x) { x.errType = r.val; x._e = true; } }
       i++; continue;
     }
     // ----- r là dòng bắt đầu một câu hỏi -----
@@ -1103,7 +1107,7 @@ function parseDocxXml(xml) {
   // ---- 4. đối chiếu bảng đáp án cuối đề (nếu có) ----
   const key = {}; { const rk = /(\d+)\s*[.)]\s*([A-D])(?![A-Za-z])/g; let km; while ((km = rk.exec(keyText))) key[Number(km[1])] = LET.indexOf(km[2]); }
   items.forEach(it => {
-    delete it._g; delete it._t; delete it._p;
+    delete it._g; delete it._t; delete it._p; delete it._e;
     if (!it.options || key[it.num] === undefined) return;
     if (it.answer < 0) { it.answer = key[it.num]; it.warns = it.warns.filter(w => w !== 'không thấy phương án nào được highlight'); it.warns.push('không có highlight nên lấy theo bảng đáp án cuối đề (' + LET[key[it.num]] + '), hãy kiểm tra lại'); }
     else if (it.answer !== key[it.num]) it.warns.push('highlight là ' + LET[it.answer] + ' nhưng bảng đáp án cuối đề ghi ' + LET[key[it.num]] + ', hãy kiểm tra');
@@ -1115,7 +1119,7 @@ function importToExercise(res) {
   const hasExp = res.items.some(it => it.optExp.some(Boolean) || it.general);
   e.questions = res.items.map(it => {
     const q = { id: uid('q'), points: 1, explanation: it.general || '', prompt: it.stem, context: it.section || '' };
-    if (it.part) q.part = it.part; if (it.topic) q.topic = it.topic;
+    if (it.part) q.part = it.part; if (it.topic) q.topic = it.topic; if (it.errType) q.errType = it.errType;
     if (it.options) {
       q.type = 'mcq'; q.options = it.options; q.answer = it.answer >= 0 ? it.answer : 0;
       q.optionExplanations = [0, 1, 2, 3].map(k => it.optExp[k] || '');
@@ -1270,18 +1274,15 @@ function admDash() {
   let h = filters + `<div class="mut" style="margin-top:10px">Mỗi học sinh tính lần nộp mới nhất của từng bài. ${exName ? 'Đang xem riêng bài: <b>' + esc(exName) + '</b>.' : 'Đang xem tổng hợp tất cả bài.'}</div>
   <div class="kpis"><div class="kpi"><b>${D.students}${D.size ? '/' + D.size : ''}</b><span>${D.size ? 'Đã làm / sĩ số' : 'Học sinh đã làm'}</span></div><div class="kpi"><b style="color:${D.avg >= 70 ? 'var(--ok)' : 'var(--bad)'}">${D.avg}%</b><span>Điểm TB (người đã làm)</span></div><div class="kpi"><b>${D.passStudents}/${D.size || D.students}</b><span>Đạt ≥70%${(D.size || D.students) ? ' (' + Math.round(D.passStudents / (D.size || D.students) * 100) + '% sĩ số)' : ''}</span></div><div class="kpi"><b>${D.attempts}</b><span>Tổng lượt nộp${D.late ? ' · <b style="color:var(--bad)">' + D.late + ' nộp trễ</b>' : ''}</span></div></div>
   ${D.size ? '' : '<div class="notice warn">Chưa nhập sĩ số lớp nên tỉ lệ chỉ tính trên số bạn đã làm. Vào tab “Email nhận bài” → ô “Sĩ số từng lớp”.</div>'}`;
+  if (D.advice && D.advice.length) h += `<div class="panel"><h3 style="margin:0">Gợi ý cho giáo viên</h3>${D.advice.map(a => `<div class="notice ${a.k === 'bad' ? 'bad' : a.k === 'ok' ? 'ok' : 'warn'}" style="margin:8px 0 0">${esc(a.t)}</div>`).join('')}</div>`;
   const B = ['Dưới 50%', '50–69%', '70–84%', 'Từ 85%'];
   h += '<div class="two-col">';
   h += `<div class="panel"><h3 style="margin:0">Phân bố điểm</h3>${hbars(D.buckets.map((c, i) => ({ label: B[i], pct: Math.round(c / D.n * 100), good: i >= 2, right: c + ' bạn (' + Math.round(c / D.n * 100) + '%)' })))}</div>`;
-  h += `<div class="panel"><h3 style="margin:0">Xu hướng theo ngày</h3><div class="mut">Điểm trung bình các lượt nộp mỗi ngày</div>${lineChart(D.trend.map(x => ({ l: x.d, v: x.avg, t: x.n + ' lượt' })), 'Xu hướng theo ngày')}</div>`;
-  h += `<div class="panel"><h3 style="margin:0">So sánh các lớp</h3>${hbars(D.classes.map(c => ({ label: 'Lớp ' + esc(c.name), pct: Math.round(c.avg), right: c.avg + '%', sub: c.n + (c.size ? '/' + c.size : '') + ' bạn · đạt ' + c.passPct + '%' + (c.weak.length ? ' · yếu: ' + esc(c.weak.join(', ')) : '') })))}</div>`;
   h += `<div class="panel"><h3 style="margin:0">Theo chủ điểm</h3><div class="mut">Tỉ lệ đúng, xếp từ cao xuống thấp</div>${D.topics.length ? hbars(D.topics.map(t => ({ label: esc(t.name), pct: t.pct, level: t.level, sub: t.ok + '/' + t.n + ' lượt câu đúng' }))) : '<div class="empty">Chưa có nhãn chủ đề.</div>'}</div>`;
   h += '</div>';
   if (!f.exerciseId && D.exercises.length) h += `<div class="panel"><h3 style="margin:0">Theo bài tập</h3><div class="mut">Bấm “Xem riêng” để tổng kết riêng từng bài</div><div class="tablewrap"><table><thead><tr><th>Bài tập</th><th>Đã làm</th><th>Điểm TB</th><th>Đạt ≥70%</th><th></th></tr></thead><tbody>${D.exercises.map(x => `<tr><td>${esc(x.title)}</td><td>${x.n}${x.size ? '/' + x.size : ''}</td><td><b style="color:${x.avg >= 70 ? 'var(--ok)' : 'var(--bad)'}">${x.avg}%</b></td><td>${x.pass}/${x.size || x.n} (${Math.round(x.pass / (x.size || x.n) * 100)}%)</td><td><button class="btn ghost sm" data-adm="dashex" data-id="${esc(x.id)}">Xem riêng</button></td></tr>`).join('')}</tbody></table></div></div>`;
-  if (f.exerciseId && D.qstats.length) {
-    const hard = D.qstats.slice().filter(q => q.n).sort((a, b) => a.pct - b.pct).slice(0, 10);
-    h += `<div class="panel"><h3 style="margin:0">Câu khó nhất của bài này</h3><div class="mut">Tỉ lệ học sinh làm đúng, câu nào dưới 50% nên chữa lại trên lớp</div>${hbars(hard.map(q => ({ label: 'Câu ' + q.q + ': ' + esc(q.prompt), pct: q.pct, sub: esc(q.topic) + ' · ' + q.n + ' bạn' })))}</div>`;
-  }
+  const mk = D.mistakes || { tn: [], tl: [] }, mlist = (arr, title) => `<div class="panel"><h3 style="margin:0">${title}</h3><div class="mut">Top 5 loại lỗi theo số lượt làm sai</div>${arr.length ? hbars(arr.map(o => ({ label: esc(o.name), pct: 100 - o.pct, sub: o.w + '/' + o.n + ' lượt sai (' + o.pct + '%) · ' + o.students + ' học sinh mắc' }))) : '<div class="empty">Chưa có lỗi nào.</div>'}</div>`;
+  h += '<h3 style="margin:18px 0 0">Lỗi học sinh hay mắc</h3><div class="two-col">' + mlist(mk.tn, 'Trắc nghiệm') + mlist(mk.tl, 'Tự luận (điền, viết lại câu…)') + '</div>';
   h += '<div class="two-col">';
   h += `<div class="panel"><h3 style="margin:0">Bảng xếp hạng (cao → thấp)</h3>${D.top.map((x, i) => `<div class="rank"><span class="n">${MEDAL[i] || i + 1}</span><span><b>${esc(x.name)}</b>${x.late ? '<span class="latetag">nộp trễ</span>' : ''} · ${esc(x.cls)}<div class="mut">${esc(x.title)} · ${fmtT(x.sec)}</div></span><b>${x.score}%</b></div>`).join('')}</div>`;
   h += `<div class="panel"><h3 style="margin:0">Cần hỗ trợ (dưới 70%)</h3>${D.need.length ? D.need.map(x => `<div class="rank"><span class="n" style="color:var(--bad)">!</span><span><b>${esc(x.name)}</b>${x.late ? '<span class="latetag">nộp trễ</span>' : ''} · ${esc(x.cls)}<div class="mut">${esc(x.title)}${x.weak.length ? ' · yếu: ' + esc(x.weak.join(', ')) : ''}</div></span><b style="color:var(--bad)">${x.score}%</b></div>`).join('') : '<div class="empty">Không có bạn nào dưới 70%.</div>'}</div>`;
