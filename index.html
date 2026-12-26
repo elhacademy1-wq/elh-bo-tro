@@ -830,7 +830,7 @@ async function admClick(b) {
       ADM.dirty = true; await admSave(); return admRender();
     }
     case 'saveroster': {
-      const cfg = Object.assign({}, ADM.config || {}, { rosterUrl: $('#r_url').value.trim(), rosterTab: $('#r_tab').value.trim() || 'DS_HS', rosterText: $('#r_text').value });
+      const cfg = Object.assign({}, ADM.config || {}, { rosterUrl: $('#r_url').value.trim(), rosterTab: $('#r_tab').value.trim() || 'DS_HS', rosterText: $('#r_text').value, staffNames: $('#r_staff').value });
       try { const r = await api({ action: 'saveConfig', token: ADM.token, config: cfg }); if (!r.ok) throw new Error(r.error); ADM.config = r.config; admToast('Đã lưu. Bấm “Kiểm tra danh sách” để xem web đọc được bao nhiêu học sinh.'); }
       catch (e) { admToast('Chưa lưu được: ' + e.message, true); }
       return admRender();
@@ -849,7 +849,7 @@ async function admClick(b) {
       $('#m_size').value.split('\n').forEach(l => { const m = l.split('='); if (m.length === 2 && m[0].trim() && /^\d+$/.test(m[1].trim())) classSizes[m[0].trim().toUpperCase().replace(/\s+/g, '')] = Number(m[1].trim()); else if (l.trim()) badS = l; });
       if (badS) { admToast('Dòng sĩ số chưa đúng dạng “lớp = số”: ' + badS, true); return admRender(); }
       if (bad) { admToast('Dòng chưa đúng dạng “lớp = email”: ' + bad, true); return admRender(); }
-      try { const r = await api({ action: 'saveConfig', token: ADM.token, config: { defaultEmail: $('#m_def').value.trim(), alwaysEmail: $('#m_all').value.trim(), centreEmail: $('#m_centre').value.trim(), siteUrl: normSite($('#m_site').value), sendStudentMail: false, byGrade, byClass, classSizes, rosterUrl: (ADM.config || {}).rosterUrl || '', rosterTab: (ADM.config || {}).rosterTab || 'DS_HS', rosterText: (ADM.config || {}).rosterText || '' } }); if (!r.ok) throw new Error(r.error); ADM.config = r.config; admToast('Đã lưu cấu hình email.'); }
+      try { const r = await api({ action: 'saveConfig', token: ADM.token, config: { defaultEmail: $('#m_def').value.trim(), alwaysEmail: $('#m_all').value.trim(), centreEmail: $('#m_centre').value.trim(), siteUrl: normSite($('#m_site').value), sendStudentMail: false, byGrade, byClass, classSizes, rosterUrl: (ADM.config || {}).rosterUrl || '', rosterTab: (ADM.config || {}).rosterTab || 'DS_HS', rosterText: (ADM.config || {}).rosterText || '', staffNames: (ADM.config || {}).staffNames } }); if (!r.ok) throw new Error(r.error); ADM.config = r.config; admToast('Đã lưu cấu hình email.'); }
       catch (e) { admToast('Chưa lưu được: ' + e.message, true); }
       return admRender();
     }
@@ -1304,6 +1304,7 @@ function admRoster() {
   <label class="f" for="r_url" style="margin-top:10px">Link Google Sheet danh sách học sinh (tài khoản chạy web phải có quyền xem file này)</label><input type="text" id="r_url" value="${esc(c.rosterUrl || '')}" placeholder="https://docs.google.com/spreadsheets/d/…">
   <label class="f" for="r_tab" style="margin-top:10px">Tên tab chứa danh sách (cần các cột: Mã HS · Họ và tên · Lớp · Trạng thái)</label><input type="text" id="r_tab" value="${esc(c.rosterTab || 'DS_HS')}" style="max-width:240px">
   <label class="f" for="r_text" style="margin-top:10px">Hoặc dán danh sách (chỉ dùng khi không có link): mỗi dòng Mã HS · Họ và tên · Lớp · Trạng thái, copy thẳng từ Sheet/Excel</label><textarea id="r_text" placeholder="K09-001&#9;Nguyễn Văn A&#9;12A&#9;Đang học">${esc(c.rosterText || '')}</textarea>
+  <label class="f" for="r_staff" style="margin-top:10px">Tên nhân sự làm thử (mỗi dòng một tên, phải khớp đúng cả họ tên đã gõ khi làm bài). Bài của các tên này bị ẩn khỏi Dashboard, báo cáo lớp, vinh danh và tab Bài nộp.</label><textarea id="r_staff" placeholder="Khanh&#10;Nhung">${esc(c.staffNames !== undefined ? c.staffNames : '')}</textarea>
   <div class="row end" style="margin-top:10px"><button class="btn line" data-adm="rostercheck">Kiểm tra danh sách</button><button class="btn" data-adm="saveroster">Lưu danh sách</button></div></div>`;
   if (R) {
     h += `<div class="panel"><h3 style="margin:0">Kết quả kiểm tra</h3>${R.error ? `<div class="notice bad">${esc(R.error)}</div>` : ''}
