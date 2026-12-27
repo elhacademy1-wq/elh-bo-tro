@@ -431,15 +431,30 @@ function viewExercise(id) {
   ${(ex.grammarPoints && ex.grammarPoints.length) || ex.objectives ? `<div class="panel">${ex.grammarPoints && ex.grammarPoints.length ? `<div class="hd" style="margin-top:0">Điểm ngữ pháp cần lưu ý</div><ul class="gp">${ex.grammarPoints.map(g => `<li>${fmt(g)}</li>`).join('')}</ul>` : ''}${ex.objectives ? `<div class="hd">Làm xong em sẽ</div><div>${fmt(ex.objectives)}</div>` : ''}</div>` : ''}
   ${ex.deadline && Date.now() > new Date(ex.deadline).getTime() ? '<div class="notice warn" role="status"><b>Bài này đã quá hạn nộp.</b> Em vẫn làm và nộp được, nhưng bài sẽ được ghi là <b>nộp trễ</b>.</div>' : ''}
   <form class="panel dash" id="infoForm" novalidate>
-   <div class="two"><div><label class="f" for="sCode">Mã học sinh *</label><input type="text" id="sCode" autocomplete="off" autocapitalize="characters" placeholder="Ví dụ: K09-001" value="${esc(store.get('elh_code'))}" required><div class="mut" id="sWho" aria-live="polite" style="margin-top:4px"></div></div>
-   <div style="align-self:end"><label class="opt" style="margin:0"><input type="checkbox" id="sHide" ${store.get('elh_hide') ? 'checked' : ''}><span>Không hiện tên em trên bảng vinh danh</span></label></div></div>
+   ${(() => { const nc = store.get('elh_mode') === 'nocode'; return `<div class="row" role="radiogroup" aria-label="Cách vào làm bài" style="gap:8px;margin-bottom:6px">
+     <label class="opt" style="margin:0;flex:1"><input type="radio" name="sMode" value="code" ${nc ? '' : 'checked'}><span><b>Đã có mã học sinh</b></span></label>
+     <label class="opt" style="margin:0;flex:1"><input type="radio" name="sMode" value="nocode" ${nc ? 'checked' : ''}><span><b>Chưa có mã học sinh</b></span></label></div>
+   <div id="modeCode" ${nc ? 'hidden' : ''}><label class="f" for="sCode">Mã học sinh *</label><input type="text" id="sCode" autocomplete="off" autocapitalize="characters" placeholder="Ví dụ: K09-001" value="${esc(store.get('elh_code'))}"></div>
+   <div id="modeName" class="two" ${nc ? '' : 'hidden'}><div><label class="f" for="sName">Họ và tên *</label><input type="text" id="sName" autocomplete="name" placeholder="Ví dụ: Nguyễn Minh Anh" value="${esc(store.get('elh_name'))}"></div>
+     <div><label class="f" for="sClass">Lớp *</label><select id="sClass"><option value="">— Chọn lớp —</option>${clsFor(ex.grade).map(c => `<option ${c === store.get('elh_class') ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>`; })()}
+   <label class="opt"><input type="checkbox" id="sHide" ${store.get('elh_hide') ? 'checked' : ''}><span>Không hiện tên em trên bảng vinh danh</span></label>
    <ul class="rules"><li>${esc(ex.instructions || 'Đọc kỹ yêu cầu rồi làm bài.')}</li>${rules.map(r => `<li>${r}</li>`).join('')}</ul>
    <div id="infoErr"></div>
    <div class="row end"><button class="btn" type="submit">Bắt đầu làm bài</button></div>
   </form>`;
 }
 async function startExercise() {
-  const code = ($('#sCode').value || '').trim().toUpperCase().replace(/\s+/g, ''), hide = !!($('#sHide') && $('#sHide').checked);
+  const hide = !!($('#sHide') && $('#sHide').checked), mode = (document.querySelector('input[name=sMode]:checked') || {}).value || 'code';
+  if (mode === 'nocode') {
+    const name = ($('#sName').value || '').trim().replace(/\s+/g, ' '), cls = $('#sClass').value;
+    if (!name) { $('#infoErr').innerHTML = '<div class="notice bad" role="alert">Vui lòng nhập họ và tên.</div>'; return; }
+    if (!cls) { $('#infoErr').innerHTML = '<div class="notice bad" role="alert">Vui lòng chọn lớp.</div>'; return; }
+    store.set('elh_mode', 'nocode'); store.set('elh_name', name); store.set('elh_class', cls); store.set('elh_hide', hide ? '1' : '');
+    S.info = { code: '', name, cls, hide, nocode: true };
+    S.started = Date.now();
+    return startExercise2();
+  }
+  const code = ($('#sCode').value || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!code) { $('#infoErr').innerHTML = '<div class="notice bad" role="alert">Vui lòng nhập mã học sinh.</div>'; return; }
   let who = { ok: true, code, name: 'Học sinh ' + code, cls: '' };
   if (!DEMO) {
@@ -448,9 +463,12 @@ async function startExercise() {
     if (btn) { btn.disabled = false; btn.textContent = 'Bắt đầu làm bài'; }
   }
   if (!who.ok) { $('#infoErr').innerHTML = `<div class="notice bad" role="alert">${esc(who.error || 'Mã học sinh chưa đúng.')}</div>`; return; }
-  store.set('elh_hide', hide ? '1' : ''); store.set('elh_code', who.code);
+  store.set('elh_hide', hide ? '1' : ''); store.set('elh_code', who.code); store.set('elh_mode', 'code');
   S.info = { code: who.code, name: who.name, cls: who.cls, hide };
   S.started = Date.now();
+  return startExercise2();
+}
+function startExercise2() {
   renderQuestions();
   if (S.ex.timeLimit) S.endAt = S.started + S.ex.timeLimit * 60000;
   S.timer = setInterval(tick, 500); tick();
@@ -530,7 +548,7 @@ async function doSubmit() {
   try {
     if (DEMO) res = localResult(S.ex, S.answers);
     else {
-      const body = { action: 'submit', submissionId: S.sid, exerciseId: S.ex.id, code: S.info.code || '', name: S.info.name, cls: S.info.cls, hideHof: !!S.info.hide, answers: S.answers, flags: Object.keys(S.flags || {}).filter(k => S.flags[k]), timeSpent: Math.round((Date.now() - S.started) / 1000) };
+      const body = { action: 'submit', submissionId: S.sid, exerciseId: S.ex.id, code: S.info.code || '', nocode: S.info.nocode ? 1 : '', name: S.info.name, cls: S.info.cls, hideHof: !!S.info.hide, answers: S.answers, flags: Object.keys(S.flags || {}).filter(k => S.flags[k]), timeSpent: Math.round((Date.now() - S.started) / 1000) };
       // Nhiều bạn nộp cùng lúc: tự thử lại vài lần (mã bài làm cố định nên không bị lưu trùng)
       for (let k = 0; k < 5; k++) {
         try { res = await api(body); if (!(res && res.busy)) break; }
@@ -919,6 +937,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.name === 'sMode') { const nc = t.value === 'nocode'; $('#modeCode').hidden = nc; $('#modeName').hidden = !nc; $('#infoErr').innerHTML = ''; return; }
   if (t.id === 'subCls' || t.id === 'subEx') { ADM.subF = { cls: $('#subCls').value, exerciseId: $('#subEx').value }; ADM.subs = null; admRender(); return; }
   if (!ADM.edit) return;
   if (t.dataset.e && t.dataset.re) { ADM.edit[t.dataset.e] = t.value; if (t.dataset.e === 'level') ADM.edit.grade = GRADES[t.value][GRADES[t.value].length - 1]; ADM.dirty = true; admRender(); }
@@ -1173,6 +1192,7 @@ function hbars(items) {
 }
 const MEDAL = ['🥇', '🥈', '🥉'];
 function profileNote(res) {
+  if (S.info && S.info.nocode) return '<div class="notice info" role="status">Em làm bài khi chưa có mã học sinh nên bài này chưa lưu vào “Hồ sơ của em”. Khi có mã, bài sẽ tự hiện trong hồ sơ nếu họ tên và lớp em nhập khớp với danh sách lớp.</div>';
   return res.code ? `<div class="notice ok" role="status">Bài này đã được lưu vào hồ sơ của em (mã ${esc(res.code)}). <a href="#/me">Hồ sơ của em</a></div>` : '';
 }
 
